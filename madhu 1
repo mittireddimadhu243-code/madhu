@@ -1,0 +1,270 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Certify Manager (single file)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root { --brand:#4f46e5; --muted:#6b7280; --danger:#dc2626; --ok:#15803d; --warn:#b45309 }
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;margin:0;background:#f8fafc;color:#0f172a}
+    .wrap{max-width:1000px;margin:28px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{margin:0;font-size:20px}
+    .grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px}
+    .card{background:#fff;padding:14px;border-radius:8px;box-shadow:0 1px 2px rgba(2,6,23,0.06)}
+    input,textarea,select{width:100%;padding:8px;border:1px solid #e6eef8;border-radius:6px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    button{background:var(--brand);color:#fff;padding:8px 12px;border-radius:6px;border:0;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .list-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:6px;border:1px solid #eef2ff;margin-bottom:8px}
+    .actions button{margin-left:8px;background:transparent;color:var(--brand);border:1px solid var(--brand);padding:6px 8px;border-radius:6px}
+    .danger{color:var(--danger);border-color:var(--danger)}
+    .status{font-weight:600;font-size:13px;padding:6px 8px;border-radius:6px}
+    .expired{background:#fee2e2;color:var(--danger)}
+    .expiring{background:#fff7ed;color:var(--warn)}
+    .active{background:#ecfdf5;color:var(--ok)}
+    a.file-link{font-size:13px;color:var(--brand);text-decoration:underline;margin-left:8px}
+    .topline{display:flex;gap:12px;align-items:center}
+  </style>
+</head>
+<body>
+    
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="container" style="display:block;">
+  <h2>Login</h2>
+  <input type="email" id="loginEmail" placeholder="Enter Email">
+  <input type="password" id="loginPassword" placeholder="Enter Password">
+  <button onclick="login()">Login</button>
+  <p style="text-align:center;">Don't have an account? <a onclick="showSignup()">Sign Up</a></p>
+</div>
+
+<!-- SIGNUP PAGE -->
+<div id="signupPage" class="container">
+  <h2>Sign Up</h2>
+  <input type="text" id="name" placeholder="Full Name">
+  <input type="email" id="signupEmail" placeholder="Email">
+  <input type="password" id="signupPassword" placeholder="Password">
+  <button onclick="signup()">Create Account</button>
+  <p style="text-align:center;">Already have an account? <a onclick="showLogin()">Login</a></p>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardPage" class="container">
+  <h2>Certification Dashboard</h2>
+  <p id="welcomeUser"></p>
+
+  <h3>Add Certification</h3>
+  <input type="text" id="certName" placeholder="Certification Name">
+  <input type="text" id="certOrg" placeholder="Issuing Organization">
+  <input type="date" id="issueDate">
+  <input type="date" id="expiryDate">
+
+  <button onclick="addCertificate()">Add Certification</button>
+
+  <h3>Your Certifications</h3>
+  <div id="certList"></div>
+
+  <button onclick="logout()" style="background:red;">Logout</button>
+</div>
+
+<script>
+  // PAGE SWITCHING
+  function showLogin() {
+    loginPage.style.display = "block";
+    signupPage.style.display = "none";
+    dashboardPage.style.display = "none";
+  }
+
+  function showSignup() {
+    loginPage.style.display = "none";
+    signupPage.style.display = "block";
+    dashboardPage.style.display = "none";
+  }
+
+  function showDashboard() {
+    loginPage.style.display = "none";
+    signupPage.style.display = "none";
+    dashboardPage.style.display = "block";
+  }
+
+  // SIGNUP
+  function signup() {
+    let user = {
+      name: name.value,
+      email: signupEmail.value,
+      password: signupPassword.value,
+      certificates: []
+    };
+
+    if (!user.name || !user.email || !user.password) {
+      alert("All fields are required!");
+      return;
+    }
+
+    localStorage.setItem("userData", JSON.stringify(user));
+    alert("Signup successful!");
+    showLogin();
+  }
+
+  // LOGIN
+  function login() {
+    let stored = JSON.parse(localStorage.getItem("userData"));
+
+    if (!stored) return alert("No account found. Please sign up.");
+
+    if (loginEmail.value === stored.email && loginPassword.value === stored.password) {
+      localStorage.setItem("loggedInUser", stored.name);
+      welcomeUser.innerText = "Welcome, " + stored.name;
+      loadCertificates();
+      showDashboard();
+    } else {
+      alert("Incorrect email or password!");
+    }
+  }
+
+  // ADD CERTIFICATE
+  function addCertificate() {
+    let stored = JSON.parse(localStorage.getItem("userData"));
+
+    let newCert = {
+      name: certName.value,
+      org: certOrg.value,
+      issued: issueDate.value,
+      expires: expiryDate.value
+    };
+
+    if (!newCert.name || !newCert.org || !newCert.issued) {
+      alert("Please fill required fields!");
+      return;
+    }
+
+    stored.certificates.push(newCert);
+    localStorage.setItem("userData", JSON.stringify(stored));
+    loadCertificates();
+    alert("Certificate Added!");
+  }
+
+  // LOAD CERTIFICATES
+  function loadCertificates() {
+    let stored = JSON.parse(localStorage.getItem("userData"));
+    certList.innerHTML = "";
+
+    stored.certificates.forEach(c => {
+      certList.innerHTML += `
+        <div class="certificate-card">
+          <strong>${c.name}</strong><br>
+          Issued by: ${c.org}<br>
+          Issue Date: ${c.issued}<br>
+          Expiry: ${c.expires || "N/A"}
+        </div>
+      `;
+    });
+  }
+
+  // LOGOUT
+  function logout() {
+    localStorage.removeItem("loggedInUser");
+    showLogin();
+  }
+</script>
+
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Certify Manager</h1>
+        <div class="small">Track professional certifications — add, view, renew, and store certificate files.</div>
+      </div>
+      <div class="topline">
+        <div id="countExp" class="small"></div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0">Add / Edit Certification</h3>
+          <form id="certForm">
+            <input type="hidden" id="certId" />
+            <div style="margin-bottom:8px">
+              <label>Title</label>
+              <input id="title" required placeholder="e.g., AWS Certified Solutions Architect" />
+            </div>
+            <div style="margin-bottom:8px">
+              <label>Organization</label>
+              <input id="organization" placeholder="Issuer (company/institution)" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+              <div>
+                <label>Issue Date</label>
+                <input id="issueDate" type="date" />
+              </div>
+              <div>
+                <label>Expiry Date</label>
+                <input id="expiryDate" type="date" />
+              </div>
+            </div>
+            <div style="margin-bottom:8px">
+              <label>Notes</label>
+              <textarea id="notes" rows="3" placeholder="Optional notes"></textarea>
+            </div>
+            <div style="margin-bottom:8px">
+              <label>Certificate file (PDF / image)</label>
+              <input id="file" type="file" accept=".pdf,image/*" />
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit">Save</button>
+              <button type="button" id="resetBtn" style="background:#e6eef8;color:var(--brand)">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Quick Actions</h3>
+          <div style="display:flex;gap:8px">
+            <button id="refreshBtn" style="background:#10b981;border:0">Refresh List</button>
+            <button id="deleteAllBtn" class="danger" style="border:1px solid var(--danger);background:transparent;color:var(--danger)">Delete All (danger)</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0">Certifications</h3>
+          <div id="list"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer style="margin-top:18px;text-align:center;color:var(--muted)" class="small">
+      Single-file demo — local development only. Data persisted to <code>data.json</code> and files to <code>uploads/</code>.
+    </footer>
+  </div>
+
+  <script>
+    const API = '/api/certifications';
+    const listEl = document.getElementById('list');
+    const countExp = document.getElementById('countExp');
+    const certForm = document.getElementById('certForm');
+    const resetBtn = document.getElementById('resetBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const deleteAllBtn = document.getElementById('deleteAllBtn');
+
+    async function fetchCerts() {
+      const res = await fetch(API);
+      return await res.json();
+    }
+
+    function fmtDate(d) {
+      if (!d) return '—';
+      const dt = new Date(d);
+      if (isNaN(dt)) return '—';
+      return dt.toISOString().slice(0,10);
+    }
+
+    function statusClass(s) {
+      if (s === 'expired') return 'expired';
+      if (s === 'expiring_soon') return 'expiring';
+      return 'active';
+    }
